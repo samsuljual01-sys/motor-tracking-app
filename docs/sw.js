@@ -1,5 +1,5 @@
-// Auto-updating offline-first Service Worker for PM-4 Motor Tracker
-const CACHE_NAME = 'motor-tracker-v2.1.0';
+// Fast offline-first Service Worker (Stale-While-Revalidate) for PM-4 Motor Tracker
+const CACHE_NAME = 'motor-tracker-v2.2.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -7,10 +7,7 @@ const CORE_ASSETS = [
   './app.js',
   './manifest.webmanifest',
   './motors.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/icon-192.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -32,14 +29,27 @@ self.addEventListener('activate', (event) => {
         )
       )
       .then(() => self.clients.claim())
-      .then(() =>
-        self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-          .then((clients) => {
-            clients.forEach((client) => client.postMessage({ type: 'SW_UPDATED', version: CACHE_NAME }));
-          })
-      )
   );
 });
+
+async function notifyUpdated() {
+  const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  clients.forEach((client) => client.postMessage({ type: 'SW_UPDATED', version: CACHE_NAME }));
+}
+
+function responseChanged(prev, next) {
+  if (!prev || !next) return false;
+  const prevEtag = prev.headers.get('etag');
+  const nextEtag = next.headers.get('etag');
+  if (prevEtag && nextEtag) return prevEtag !== nextEtag;
+  const prevMod = prev.headers.get('last-modified');
+  const nextMod = next.headers.get('last-modified');
+  if (prevMod && nextMod) return prevMod !== nextMod;
+  const prevLen = prev.headers.get('content-length');
+  const nextLen = next.headers.get('content-length');
+  if (prevLen && nextLen) return prevLen !== nextLen;
+  return false;
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -51,6 +61,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.includes('/.well-known/')) return;
   if (url.origin !== self.location.origin) return;
 
+  const isBypassCache = url.searchParams.has('t');
   const isAppShellOrData =
     request.mode === 'navigate' ||
     url.pathname.endsWith('.html') ||
@@ -60,29 +71,39 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('.webmanifest') ||
     url.pathname.endsWith('/');
 
-  if (isAppShellOrData) {
-    // Network-first so every GitHub push updates BOTH UI design and motors.json automatically
+  if (isAppShellOrData && !isBypassCache) {
+    // Instant cache-first startup + silent background revalidation (auto-updates on GitHub push)
+    const cacheKey = request.mode === 'navigate' ? './index.html' : request;
     event.respondWith(
-      fetch(request, { cache: 'no-cache' })
-        .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() =>
-          caches.match(request).then((cached) => {
-            if (cached) return cached;
-            if (request.mode === 'navigate') return caches.match('./index.html');
-            return new Response('', { status: 503, statusText: 'Offline' });
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = (await cache.match(cacheKey)) || (await cache.match(request));
+
+        const refreshPromise = fetch(request, { cache: 'no-cache' })
+          .then(async (networkRes) => {
+            if (networkRes && networkRes.status === 200) {
+              const changed = cached && responseChanged(cached, networkRes);
+              await cache.put(cacheKey, networkRes.clone());
+              if (changed && !url.pathname.endsWith('.json')) {
+                notifyUpdated();
+              }
+            }
+            return networkRes;
           })
-        )
+          .catch(() => cached || new Response('', { status: 503, statusText: 'Offline' }));
+
+        if (cached) {
+          event.waitUntil(refreshPromise);
+          return cached;
+        }
+        return refreshPromise;
+      })
     );
     return;
   }
 
-  // Cache-first for static icons/images
+  // Cache-first for static icons/images and explicit force-sync requests fall through to network
+  if (isBypassCache) return;
+
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;

@@ -13,9 +13,15 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <style>
+    html, body { margin: 0; height: 100%; background: #f8fafc; color: #0f172a; }
+    body[data-theme="dark"] { background: #0b1120; color: #f8fafc; }
+    .hidden { display: none !important; }
+  </style>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body data-theme="light">
+  <script>try{if(localStorage.getItem('pm4_is_dark')==='true'){document.body.setAttribute('data-theme','dark');var m=document.getElementById('theme-color-meta');if(m)m.setAttribute('content','#0B1120');}}catch(e){}</script>
   <div id="app" class="app-shell">
     <!-- Top App Bar -->
     <header class="top-bar">
@@ -166,6 +172,6 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="./app.js"></script>
+  <script src="./app.js" defer></script>
 </body>
 </html>

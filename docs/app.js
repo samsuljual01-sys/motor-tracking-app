@@ -19,6 +19,8 @@
     sideFilter: 'All',
     starterFilter: 'All',
     expandedPanel: null,
+    visibleCount: 40,
+    isBootLoading: false,
     isBengali: localStorage.getItem(STORAGE_KEYS.lang) === 'true',
     isDark: localStorage.getItem(STORAGE_KEYS.dark) === 'true',
     syncStatus: 'idle',
@@ -150,6 +152,16 @@
     return { added, updated };
   }
 
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      return await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   async function syncFromFeed(force = false) {
     if (!navigator.onLine && state.circuits.length > 0 && state.remoteUrl !== DEFAULT_FEED) {
       state.syncStatus = 'offline';
@@ -165,11 +177,13 @@
     try {
       const target = state.remoteUrl || DEFAULT_FEED;
       const cacheBuster = force ? `${target.includes('?') ? '&' : '?'}t=${Date.now()}` : '';
-      const res = await fetch(target + cacheBuster, { cache: 'no-cache' });
+      const res = await fetchWithTimeout(target + cacheBuster, { cache: force ? 'no-store' : 'default' }, 6500);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       const list = Array.isArray(json) ? json : (json.circuits || []);
+      const hadCircuits = state.circuits.length > 0;
       const { added, updated } = mergeRemoteCircuits(list);
+      state.isBootLoading = false;
       state.lastSyncAt = new Date().toISOString();
       saveMeta();
       state.syncStatus = 'updated';
@@ -177,15 +191,24 @@
         ? t(`Synced: ${updated} updated, ${added} added`, `সিঙ্ক হয়েছে: ${updated}টি আপডেট, ${added}টি নতুন`)
         : t(`Up to date (${list.length} circuits)`, `সব তথ্য হালনাগাদ (${list.length}টি)`);
       if (force) showToast(state.syncMessage);
+      // Avoid unnecessary full DOM thrash if nothing actually changed and UI already painted
+      if (!hadCircuits || added || updated) {
+        render();
+      } else {
+        updateChromeText();
+      }
+      return;
     } catch (err) {
+      state.isBootLoading = false;
       state.syncStatus = navigator.onLine ? 'error' : 'offline';
       state.syncMessage = navigator.onLine
-        ? t(`Sync failed (${err.message})`, `সিঙ্ক ব্যর্থ (${err.message})`)
+        ? t(`Sync delayed (${err.name === 'AbortError' ? 'slow network' : err.message})`, 'নেটওয়ার্ক ধীর — সংরক্ষিত ডেটা চালু আছে')
         : t('Offline — using saved circuits', 'অফলাইন — সংরক্ষিত তথ্য চালু আছে');
       if (force) showToast(state.syncMessage);
     }
 
-    render();
+    if (state.circuits.length === 0) render();
+    else updateChromeText();
   }
 
   function applyTheme() {
@@ -367,6 +390,9 @@
         const target = state.circuits.find((c) => circuitKey(c) === btn.dataset.qkey);
         if (target) {
           closeSearchPopup();
+          state.visibleCount = 40;
+          render();
+          scrollMainToTop();
           openDetailModal(target);
         }
       };
@@ -442,6 +468,8 @@
     const list = getFilteredCircuits();
     const hasFilter = state.searchQuery.trim() || state.sideFilter !== 'All' || state.starterFilter !== 'All';
     const starters = ['VFD', 'Star-Delta', 'DOL', 'Soft Starter', 'Reverse/Forward'];
+    const shown = list.slice(0, state.visibleCount);
+    const remaining = list.length - shown.length;
 
     root.innerHTML = `
       <div class="chip-row">
@@ -452,21 +480,35 @@
         ${hasFilter ? `<button class="chip" data-reset="1" type="button">${t('Reset ✕', 'রিসেট ✕')}</button>` : ''}
       </div>
       <div class="count-bar">
-        <span>${list.length} ${t('circuits found', 'টি সার্কিট পাওয়া গেছে')}</span>
+        <span>${state.isBootLoading ? t('Loading circuits...', 'সার্কিট লোড হচ্ছে...') : `${list.length} ${t('circuits found', 'টি সার্কিট পাওয়া গেছে')}`}</span>
         ${state.searchQuery.trim() ? `<button class="query-pill" data-clear-query="1" type="button">"${esc(state.searchQuery)}" ✕</button>` : ''}
       </div>
-      ${list.length
-        ? `<div class="list-wrap">${list.map(cardHtml).join('')}</div>`
-        : `<div class="empty-state"><h3>${t('No matching circuits found', 'কোন সার্কিট পাওয়া যায়নি')}</h3><p>${t('Try another ID, panel, or clear filters.', 'অন্য আইডি/প্যানেল দিয়ে খুঁজুন বা ফিল্টার রিসেট করুন।')}</p></div>`}
+      ${state.isBootLoading && !list.length
+        ? `<div class="empty-state"><h3>${t('Loading motor circuits...', 'মোটর সার্কিট লোড হচ্ছে...')}</h3><p>${t('Preparing offline copy for instant use.', 'দ্রুত চালুর জন্য অফলাইন কপি তৈরি হচ্ছে।')}</p></div>`
+        : list.length
+          ? `<div class="list-wrap">${shown.map(cardHtml).join('')}${remaining > 0 ? `<button id="load-more-btn" class="btn btn-soft" type="button" style="width:100%;margin-top:4px;">${t(`Show more circuits (${remaining} left)`, `আরও সার্কিট দেখুন (${remaining}টি বাকি)`)}</button>` : ''}</div>`
+          : `<div class="empty-state"><h3>${t('No matching circuits found', 'কোন সার্কিট পাওয়া যায়নি')}</h3><p>${t('Try another ID, panel, or clear filters.', 'অন্য আইডি/প্যানেল দিয়ে খুঁজুন বা ফিল্টার রিসেট করুন।')}</p></div>`}
     `;
+
+    const loadMoreBtn = document.getElementById('load-more-btn');
+    if (loadMoreBtn) {
+      loadMoreBtn.onclick = () => {
+        const keepScroll = root.scrollTop;
+        state.visibleCount += 60;
+        renderCircuitsTab(root);
+        root.scrollTop = keepScroll;
+      };
+    }
 
     root.querySelectorAll('[data-side]').forEach((b) => b.onclick = () => {
       state.sideFilter = state.sideFilter === b.dataset.side ? 'All' : b.dataset.side;
+      state.visibleCount = 40;
       render();
       scrollMainToTop();
     });
     root.querySelectorAll('[data-starter]').forEach((b) => b.onclick = () => {
       state.starterFilter = state.starterFilter === b.dataset.starter ? 'All' : b.dataset.starter;
+      state.visibleCount = 40;
       render();
       scrollMainToTop();
     });
@@ -474,6 +516,7 @@
       state.searchQuery = '';
       state.sideFilter = 'All';
       state.starterFilter = 'All';
+      state.visibleCount = 40;
       document.getElementById('search-input').value = '';
       render();
       scrollMainToTop();
@@ -481,6 +524,7 @@
     const cq = root.querySelector('[data-clear-query]');
     if (cq) cq.onclick = () => {
       state.searchQuery = '';
+      state.visibleCount = 40;
       document.getElementById('search-input').value = '';
       render();
       scrollMainToTop();
@@ -969,11 +1013,8 @@
     searchInput.oninput = () => {
       state.searchQuery = searchInput.value;
       updateChromeText();
+      // Only update the lightweight instant popup while typing (zero background list lag!)
       renderQuickSearchResults();
-      const root = document.getElementById('main-content');
-      if (state.tab === 'circuits') renderCircuitsTab(root);
-      else if (state.tab === 'panels') renderPanelsTab(root);
-      scrollMainToTop();
     };
     searchInput.onkeydown = (e) => {
       if (e.key === 'Enter') {
@@ -981,6 +1022,7 @@
         state.tab = 'circuits';
         state.sideFilter = 'All';
         state.starterFilter = 'All';
+        state.visibleCount = 40;
         closeSearchPopup();
         render();
         scrollMainToTop();
@@ -990,30 +1032,43 @@
     };
     document.getElementById('clear-search-btn').onclick = () => {
       state.searchQuery = '';
+      state.visibleCount = 40;
       searchInput.value = '';
       updateChromeText();
       renderQuickSearchResults();
-      const root = document.getElementById('main-content');
-      if (state.tab === 'circuits') renderCircuitsTab(root);
-      else if (state.tab === 'panels') renderPanelsTab(root);
-      scrollMainToTop();
       searchInput.focus({ preventScroll: true });
     };
-    document.getElementById('search-close-btn').onclick = closeSearchPopup;
+    document.getElementById('search-close-btn').onclick = () => {
+      closeSearchPopup();
+      state.visibleCount = 40;
+      render();
+      scrollMainToTop();
+    };
     document.getElementById('search-apply-btn').onclick = () => {
       state.tab = 'circuits';
       state.sideFilter = 'All';
       state.starterFilter = 'All';
+      state.visibleCount = 40;
       closeSearchPopup();
       render();
       scrollMainToTop();
     };
     searchOverlay.onclick = (e) => {
-      if (e.target === searchOverlay) closeSearchPopup();
+      if (e.target === searchOverlay) {
+        closeSearchPopup();
+        state.visibleCount = 40;
+        render();
+        scrollMainToTop();
+      }
     };
     document.getElementById('fab-search-btn').onclick = () => {
-      if (state.searchOpen) closeSearchPopup();
-      else openSearchPopup();
+      if (state.searchOpen) {
+        closeSearchPopup();
+        state.visibleCount = 40;
+        render();
+      } else {
+        openSearchPopup();
+      }
     };
     document.getElementById('fab-add-btn').onclick = () => openEditModal(null);
 
@@ -1039,21 +1094,28 @@
     if (!('serviceWorker' in navigator)) return;
     navigator.serviceWorker.register('./sw.js', { scope: './' })
       .then((reg) => {
-        reg.update().catch(() => {});
+        setTimeout(() => reg.update().catch(() => {}), 4000);
       })
       .catch(() => {});
     navigator.serviceWorker.addEventListener('message', (event) => {
       if (event.data && event.data.type === 'SW_UPDATED') {
-        showToast(t('App updated to latest version', 'অ্যাপ নতুন ভার্সনে আপডেট হয়েছে'));
-        syncFromFeed(false);
+        showToast(t('Update ready — reopen app to apply', 'নতুন আপডেট প্রস্তুত — পুনরায় খুললে চালু হবে'));
       }
     });
   }
 
-  // Boot
+  // Instant Boot: paint immediately from localStorage, sync silently in background
   loadLocalData();
+  state.isBootLoading = state.circuits.length === 0;
   bindGlobalEvents();
   render();
-  syncFromFeed(false);
-  registerServiceWorker();
+  if (state.isBootLoading) {
+    syncFromFeed(false);
+    registerServiceWorker();
+  } else {
+    setTimeout(() => {
+      syncFromFeed(false);
+      registerServiceWorker();
+    }, 250);
+  }
 })();

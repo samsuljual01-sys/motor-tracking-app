@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.motor_tracking_app.twa",
+      "sha256_cert_fingerprints": [
+        "8E:AF:9D:7C:A7:6D:5F:3F:0A:02:8B:F6:18:5B:C9:A6:F7:2C:0B:C9:D0:DA:36:4D:C9:0C:9B:37:67:76:48:B4"
+      ]
+    }
+  }
+]

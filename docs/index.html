@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Motor Tracking</title>
+  <meta name="description" content="PM-4 Electrical Control Room offline-first Motor Circuit Tracker with automatic GitHub updates." />
+  <meta name="theme-color" content="#0284C7" id="theme-color-meta" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Motor Tracking" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="light">
+  <div id="app" class="app-shell">
+    <!-- Top App Bar -->
+    <header class="top-bar">
+      <button id="menu-btn" class="icon-btn" type="button" aria-label="Open menu">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
+        <span id="menu-status-dot" class="status-dot hidden"></span>
+      </button>
+      <div class="brand-group">
+        <div class="brand-badge">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"/></svg>
+        </div>
+        <div class="brand-text">
+          <h1 id="app-title">PM-4 Motor Tracker</h1>
+          <p id="app-subtitle">Electrical Control Room Register</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Area -->
+    <main id="main-content" class="main-content"></main>
+
+    <!-- Floating Search + Add Stack (Bottom Right) -->
+    <div id="fab-stack" class="fab-stack">
+      <div class="fab-search-row">
+        <div id="floating-search-box" class="floating-search-box hidden">
+          <svg viewBox="0 0 24 24" class="icon search-lead-icon" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          <input id="search-input" type="search" placeholder="Search ID, Panel, Name..." autocomplete="off" />
+          <button id="clear-search-btn" class="mini-icon-btn hidden" type="button" aria-label="Clear search">
+            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </div>
+        <button id="fab-search-btn" class="fab fab-secondary" type="button" aria-label="Search circuits">
+          <svg id="fab-search-icon" viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          <span id="search-active-dot" class="status-dot hidden"></span>
+        </button>
+      </div>
+      <button id="fab-add-btn" class="fab fab-primary" type="button" aria-label="Add circuit">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+      </button>
+    </div>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button class="nav-item active" data-tab="circuits" type="button">
+        <span class="nav-pill">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M7 9H2V7h5v2zm0 3H2v2h5v-2zm13.59 7-3.83-3.83c-.8.52-1.74.83-2.76.83-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5c0 1.02-.31 1.96-.83 2.75L22 17.59 20.59 19zM17 11c0-1.65-1.35-3-3-3s-3 1.35-3 3 1.35 3 3 3 3-1.35 3-3zM2 19h10v-2H2v2z"/></svg>
+        </span>
+        <span class="nav-label" id="nav-circuits">Circuits</span>
+      </button>
+      <button class="nav-item" data-tab="panels" type="button">
+        <span class="nav-pill">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M19 19V4h-4V3H5v16H3v2h12V6h2v15h4v-2h-2zm-6 0H7V5h6v14zm-3-8h2v2h-2v-2z"/></svg>
+        </span>
+        <span class="nav-label" id="nav-panels">Panels</span>
+      </button>
+      <button class="nav-item" data-tab="saved" type="button">
+        <span class="nav-pill">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+          <span id="saved-badge" class="nav-badge hidden">0</span>
+        </span>
+        <span class="nav-label" id="nav-saved">Saved</span>
+      </button>
+      <button class="nav-item" data-tab="stats" type="button">
+        <span class="nav-pill">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z"/></svg>
+        </span>
+        <span class="nav-label" id="nav-stats">Stats</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 3-Dash Slide-Out Menu Drawer -->
+  <div id="drawer-backdrop" class="backdrop hidden"></div>
+  <aside id="menu-drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div class="drawer-header-top">
+        <div class="brand-badge lg">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"/></svg>
+        </div>
+        <button id="drawer-close-btn" class="icon-btn" type="button" aria-label="Close menu">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </div>
+      <h2 id="drawer-title">PM-4 Motor Tracker</h2>
+      <p id="drawer-subtitle">Electrical Control Room • v2.0</p>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Auto-Sync Item -->
+      <button id="menu-sync-btn" class="drawer-card-btn" type="button">
+        <svg viewBox="0 0 24 24" class="icon sync-icon" aria-hidden="true"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
+        <div class="drawer-card-text">
+          <strong id="menu-sync-title">Auto-Sync &amp; Data Update</strong>
+          <span id="menu-sync-subtitle">Up to date</span>
+        </div>
+      </button>
+
+      <hr class="divider" />
+
+      <!-- Language Selector (Default English) -->
+      <div class="drawer-section">
+        <div class="drawer-section-title">
+          <svg viewBox="0 0 24 24" class="icon sm" aria-hidden="true"><path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg>
+          <span id="menu-lang-label">Language</span>
+        </div>
+        <div class="seg-row">
+          <button id="lang-en-btn" class="seg-btn active" type="button">English</button>
+          <button id="lang-bn-btn" class="seg-btn" type="button">বাংলা</button>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- Theme Selector (Light / Dark) -->
+      <div class="drawer-section">
+        <div class="drawer-section-title">
+          <svg viewBox="0 0 24 24" class="icon sm" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
+          <span id="menu-theme-label">Theme</span>
+        </div>
+        <div class="seg-row">
+          <button id="theme-light-btn" class="seg-btn active" type="button">Light</button>
+          <button id="theme-dark-btn" class="seg-btn" type="button">Dark</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <span id="drawer-count-label">Total circuits stored: 0</span>
+    </div>
+  </aside>
+
+  <!-- Modal / Bottom Sheet Container -->
+  <div id="modal-backdrop" class="backdrop hidden"></div>
+  <section id="modal-sheet" class="modal-sheet hidden" role="dialog" aria-modal="true"></section>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

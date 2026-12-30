@@ -1,0 +1,6 @@
+{
+  "name": "Motor Circuit Tracker",
+  "description": "PM-4 Electrical Control Room Motor Circuit and Panel Tracking Register with fast search, panel layout view, and circuit specifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

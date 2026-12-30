@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -823,6 +824,13 @@ fun CircuitsListScreen(
     val frontTint = if (isDark) Color(0xFF38BDF8) else ColorFrontSide
     val backTint = if (isDark) Color(0xFFFBBF24) else ColorBackSide
     val revTint = if (isDark) Color(0xFF2DD4BF) else ColorReverseForward
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(searchQuery, sideFilter, starterFilter) {
+        if (circuits.isNotEmpty()) {
+            listState.scrollToItem(0)
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Filter Chips Row (Side, Starter Type, and Reset)
@@ -1001,6 +1009,7 @@ fun CircuitsListScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 152.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

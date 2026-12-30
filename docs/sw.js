@@ -1,5 +1,5 @@
 // Auto-updating offline-first Service Worker for PM-4 Motor Tracker
-const CACHE_NAME = 'motor-tracker-v2.0.0';
+const CACHE_NAME = 'motor-tracker-v2.1.0';
 const CORE_ASSETS = [
   './',
   './index.html',

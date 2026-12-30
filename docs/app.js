@@ -229,13 +229,13 @@
     const fabStack = document.getElementById('fab-stack');
     fabStack.classList.toggle('hidden', state.tab !== 'circuits' && state.tab !== 'panels');
 
-    const searchBox = document.getElementById('floating-search-box');
+    const searchOverlay = document.getElementById('search-overlay');
     const searchBtn = document.getElementById('fab-search-btn');
     const searchDot = document.getElementById('search-active-dot');
     const clearBtn = document.getElementById('clear-search-btn');
-    searchBox.classList.toggle('hidden', !state.searchOpen);
+    if (searchOverlay) searchOverlay.classList.toggle('hidden', !state.searchOpen);
     searchBtn.classList.toggle('active', state.searchOpen || Boolean(state.searchQuery.trim()));
-    searchDot.classList.toggle('hidden', state.searchOpen || !state.searchQuery.trim());
+    searchDot.classList.toggle('hidden', !state.searchQuery.trim());
     clearBtn.classList.toggle('hidden', !state.searchQuery);
 
     document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -243,17 +243,167 @@
     });
   }
 
-  function getFilteredCircuits() {
-    const q = state.searchQuery.trim().toLowerCase();
-    return state.circuits.filter((c) => {
-      const matchQ = !q || [
-        c.circuitId, c.panelNo, c.motorDescription, c.powerRating,
-        c.ratedCurrent, c.voltage, c.rpm, c.starterType, c.panelSide, c.userNotes
-      ].some((v) => String(v || '').toLowerCase().includes(q));
-      const matchSide = state.sideFilter === 'All' || c.panelSide === state.sideFilter;
-      const matchStarter = state.starterFilter === 'All' || String(c.starterType).toLowerCase() === state.starterFilter.toLowerCase();
-      return matchQ && matchSide && matchStarter;
+  function compactText(val) {
+    return String(val || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  function matchScore(c, rawQ, cmpQ) {
+    if (!rawQ) return 0;
+    const cid = String(c.circuitId || '').toLowerCase();
+    const cidCmp = compactText(cid);
+    const panel = String(c.panelNo || '').toLowerCase();
+    const panelCmp = compactText(panel);
+    if (cid === rawQ || (cmpQ && cidCmp === cmpQ)) return 0;
+    if (cid.startsWith(rawQ) || (cmpQ && cidCmp.startsWith(cmpQ))) return 1;
+    if (cid.includes(rawQ) || (cmpQ && cidCmp.includes(cmpQ))) return 2;
+    if (panel === rawQ || (cmpQ && panelCmp === cmpQ)) return 3;
+    if (panel.startsWith(rawQ) || (cmpQ && panelCmp.startsWith(cmpQ))) return 4;
+    if (panel.includes(rawQ) || (cmpQ && panelCmp.includes(cmpQ))) return 5;
+    const fields = [
+      c.motorDescription, c.powerRating, c.ratedCurrent,
+      c.voltage, c.rpm, c.starterType, c.panelSide, c.locationArea, c.userNotes
+    ];
+    if (fields.some((v) => String(v || '').toLowerCase().includes(rawQ))) return 6;
+    if (cmpQ && fields.some((v) => compactText(v).includes(cmpQ))) return 7;
+    return -1;
+  }
+
+  function getFilteredCircuits(ignoreSideStarter = false) {
+    const rawQ = state.searchQuery.trim().toLowerCase();
+    const cmpQ = compactText(rawQ);
+    const matched = [];
+    for (const c of state.circuits) {
+      if (!ignoreSideStarter) {
+        if (state.sideFilter !== 'All' && c.panelSide !== state.sideFilter) continue;
+        if (state.starterFilter !== 'All' && String(c.starterType).toLowerCase() !== state.starterFilter.toLowerCase()) continue;
+      }
+      const score = matchScore(c, rawQ, cmpQ);
+      if (score >= 0) matched.push({ c, score });
+    }
+    if (rawQ) {
+      matched.sort((a, b) => a.score - b.score || String(a.c.circuitId).localeCompare(String(b.c.circuitId)));
+    }
+    return matched.map((x) => x.c);
+  }
+
+  function scrollMainToTop() {
+    const root = document.getElementById('main-content');
+    if (root) root.scrollTop = 0;
+  }
+
+  function renderQuickSearchResults() {
+    const listEl = document.getElementById('search-results-list');
+    const metaEl = document.getElementById('search-panel-meta');
+    const countEl = document.getElementById('search-result-count');
+    const applyBtn = document.getElementById('search-apply-btn');
+    if (!listEl || !metaEl) return;
+
+    const rawQ = state.searchQuery.trim();
+    if (!rawQ) {
+      metaEl.classList.add('hidden');
+      const sample = state.circuits.slice(0, 6);
+      listEl.innerHTML = `
+        <div class="search-hint-box">
+          <strong>${t('Type Motor ID, Panel No., or Name', 'মোটর নাম্বার, প্যানেল বা নাম লিখুন')}</strong>
+          <span>${t('Example: P302M, Q-15, Panel-30, VFD', 'উদাহরণ: P302M, Q-15, Panel-30, VFD')}</span>
+        </div>
+        ${sample.map((c) => quickResultHtml(c)).join('')}
+      `;
+      bindQuickResultClicks(listEl);
+      return;
+    }
+
+    const matches = getFilteredCircuits(true);
+    metaEl.classList.remove('hidden');
+    countEl.textContent = `${matches.length} ${t('circuits found', 'টি সার্কিট পাওয়া গেছে')}`;
+    applyBtn.textContent = t('Show in list', 'তালিকায় দেখুন');
+    applyBtn.classList.toggle('hidden', matches.length === 0);
+
+    if (!matches.length) {
+      listEl.innerHTML = `
+        <div class="search-hint-box">
+          <strong>${t('No matching circuit found', 'কোনো সার্কিট পাওয়া যায়নি')}</strong>
+          <span>${t('Check the motor number or try panel number.', 'মোটর নাম্বার যাচাই করুন অথবা প্যানেল নম্বর লিখুন।')}</span>
+        </div>
+      `;
+      return;
+    }
+
+    const displayLimit = 40;
+    const shown = matches.slice(0, displayLimit);
+    listEl.innerHTML = shown.map((c) => quickResultHtml(c)).join('') +
+      (matches.length > displayLimit
+        ? `<div class="search-hint-box" style="padding:12px;">${t(`Showing top ${displayLimit} of ${matches.length} — tap "Show in list" to view all`, `মোট ${matches.length}টির মধ্যে প্রথম ${displayLimit}টি দেখানো হচ্ছে`)}</div>`
+        : '');
+    listEl.scrollTop = 0;
+    bindQuickResultClicks(listEl);
+  }
+
+  function quickResultHtml(c) {
+    const isFront = c.panelSide === 'Front Side';
+    const sCls = starterClass(c.starterType);
+    return `
+      <button type="button" class="search-result-item" data-qkey="${esc(circuitKey(c))}">
+        <div class="search-result-top">
+          <span class="search-result-id">${esc(c.circuitId)}</span>
+          <div class="card-badges">
+            <span class="badge">${esc(c.panelNo)}</span>
+            <span class="badge ${isFront ? 'front' : 'back'}">${esc(state.isBengali ? (isFront ? 'সামনের দিক' : 'পেছনের দিক') : c.panelSide)}</span>
+          </div>
+        </div>
+        <div class="search-result-desc">${esc(c.motorDescription || t('Motor Description Unavailable', 'মোটরের বিবরণ নেই'))}</div>
+        <div class="search-result-specs">
+          ${c.powerRating ? `<span class="badge">⚡ ${esc(c.powerRating)}</span>` : ''}
+          ${c.ratedCurrent ? `<span class="badge">${esc(c.ratedCurrent)}</span>` : ''}
+          ${c.starterType ? `<span class="badge ${sCls}">${esc(c.starterType)}</span>` : ''}
+        </div>
+      </button>
+    `;
+  }
+
+  function bindQuickResultClicks(container) {
+    container.querySelectorAll('[data-qkey]').forEach((btn) => {
+      btn.onclick = () => {
+        const target = state.circuits.find((c) => circuitKey(c) === btn.dataset.qkey);
+        if (target) {
+          closeSearchPopup();
+          openDetailModal(target);
+        }
+      };
     });
+  }
+
+  function openSearchPopup() {
+    state.searchOpen = true;
+    syncVisualViewport();
+    const input = document.getElementById('search-input');
+    if (input) input.value = state.searchQuery;
+    updateChromeText();
+    renderQuickSearchResults();
+    if (input) {
+      setTimeout(() => {
+        input.focus({ preventScroll: true });
+        syncVisualViewport();
+      }, 40);
+    }
+  }
+
+  function closeSearchPopup() {
+    state.searchOpen = false;
+    const input = document.getElementById('search-input');
+    if (input) input.blur();
+    updateChromeText();
+  }
+
+  function syncVisualViewport() {
+    const vv = window.visualViewport;
+    if (vv) {
+      document.documentElement.style.setProperty('--vv-top', `${Math.max(0, vv.offsetTop)}px`);
+      document.documentElement.style.setProperty('--vv-height', `${vv.height}px`);
+    } else {
+      document.documentElement.style.removeProperty('--vv-top');
+      document.documentElement.style.removeProperty('--vv-height');
+    }
   }
 
   function cardHtml(c) {
@@ -313,10 +463,12 @@
     root.querySelectorAll('[data-side]').forEach((b) => b.onclick = () => {
       state.sideFilter = state.sideFilter === b.dataset.side ? 'All' : b.dataset.side;
       render();
+      scrollMainToTop();
     });
     root.querySelectorAll('[data-starter]').forEach((b) => b.onclick = () => {
       state.starterFilter = state.starterFilter === b.dataset.starter ? 'All' : b.dataset.starter;
       render();
+      scrollMainToTop();
     });
     root.querySelectorAll('[data-reset]').forEach((b) => b.onclick = () => {
       state.searchQuery = '';
@@ -324,38 +476,40 @@
       state.starterFilter = 'All';
       document.getElementById('search-input').value = '';
       render();
+      scrollMainToTop();
     });
     const cq = root.querySelector('[data-clear-query]');
     if (cq) cq.onclick = () => {
       state.searchQuery = '';
       document.getElementById('search-input').value = '';
       render();
+      scrollMainToTop();
     };
     bindCardEvents(root);
   }
 
   function renderPanelsTab(root) {
-    const q = state.searchQuery.trim().toLowerCase();
-    const filtered = state.circuits.filter((c) =>
-      !q || c.panelNo.toLowerCase().includes(q) || c.circuitId.toLowerCase().includes(q) || c.motorDescription.toLowerCase().includes(q)
-    );
+    const rawQ = state.searchQuery.trim().toLowerCase();
+    const cmpQ = compactText(rawQ);
+    const filtered = state.circuits.filter((c) => !rawQ || matchScore(c, rawQ, cmpQ) >= 0);
     const map = new Map();
     filtered.forEach((c) => {
       if (!map.has(c.panelNo)) map.set(c.panelNo, []);
       map.get(c.panelNo).push(c);
     });
     const panels = Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    const autoExpandAll = Boolean(rawQ) && panels.length <= 3;
 
     root.innerHTML = `
       <div class="count-bar" style="padding-top:12px;">
         <span>${t(`Control Room Panels (${panels.length})`, `কন্ট্রোল রুমের প্যানেলসমূহ (${panels.length} টি)`)}</span>
-        <span>${t('Tap panel to open', 'দেখতে প্যানেলে ট্যাপ করুন')}</span>
+        <span>${rawQ ? `<button class="query-pill" data-clear-panel-q="1" type="button">"${esc(state.searchQuery)}" ✕</button>` : t('Tap panel to open', 'দেখতে প্যানেলে ট্যাপ করুন')}</span>
       </div>
       <div class="list-wrap">
         ${panels.map(([panelNo, items]) => {
           const front = items.filter((i) => i.panelSide === 'Front Side');
           const back = items.filter((i) => i.panelSide === 'Back Side');
-          const open = state.expandedPanel === panelNo;
+          const open = autoExpandAll || state.expandedPanel === panelNo;
           return `
             <div class="panel-card">
               <div class="panel-header" data-panel="${esc(panelNo)}">
@@ -378,6 +532,13 @@
       </div>
     `;
 
+    const cpq = root.querySelector('[data-clear-panel-q]');
+    if (cpq) cpq.onclick = () => {
+      state.searchQuery = '';
+      document.getElementById('search-input').value = '';
+      render();
+      scrollMainToTop();
+    };
     root.querySelectorAll('[data-panel]').forEach((h) => h.onclick = () => {
       state.expandedPanel = state.expandedPanel === h.dataset.panel ? null : h.dataset.panel;
       render();
@@ -804,22 +965,62 @@
     });
 
     const searchInput = document.getElementById('search-input');
+    const searchOverlay = document.getElementById('search-overlay');
     searchInput.oninput = () => {
       state.searchQuery = searchInput.value;
-      render();
+      updateChromeText();
+      renderQuickSearchResults();
+      const root = document.getElementById('main-content');
+      if (state.tab === 'circuits') renderCircuitsTab(root);
+      else if (state.tab === 'panels') renderPanelsTab(root);
+      scrollMainToTop();
+    };
+    searchInput.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        state.tab = 'circuits';
+        state.sideFilter = 'All';
+        state.starterFilter = 'All';
+        closeSearchPopup();
+        render();
+        scrollMainToTop();
+      } else if (e.key === 'Escape') {
+        closeSearchPopup();
+      }
     };
     document.getElementById('clear-search-btn').onclick = () => {
       state.searchQuery = '';
       searchInput.value = '';
-      searchInput.focus();
+      updateChromeText();
+      renderQuickSearchResults();
+      const root = document.getElementById('main-content');
+      if (state.tab === 'circuits') renderCircuitsTab(root);
+      else if (state.tab === 'panels') renderPanelsTab(root);
+      scrollMainToTop();
+      searchInput.focus({ preventScroll: true });
+    };
+    document.getElementById('search-close-btn').onclick = closeSearchPopup;
+    document.getElementById('search-apply-btn').onclick = () => {
+      state.tab = 'circuits';
+      state.sideFilter = 'All';
+      state.starterFilter = 'All';
+      closeSearchPopup();
       render();
+      scrollMainToTop();
+    };
+    searchOverlay.onclick = (e) => {
+      if (e.target === searchOverlay) closeSearchPopup();
     };
     document.getElementById('fab-search-btn').onclick = () => {
-      state.searchOpen = !state.searchOpen;
-      updateChromeText();
-      if (state.searchOpen) setTimeout(() => searchInput.focus(), 60);
+      if (state.searchOpen) closeSearchPopup();
+      else openSearchPopup();
     };
     document.getElementById('fab-add-btn').onclick = () => openEditModal(null);
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncVisualViewport);
+      window.visualViewport.addEventListener('scroll', syncVisualViewport);
+    }
 
     window.addEventListener('online', () => {
       syncFromFeed(false);

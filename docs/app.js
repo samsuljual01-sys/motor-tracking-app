@@ -26,8 +26,54 @@
     syncStatus: 'idle',
     syncMessage: '',
     lastSyncAt: null,
-    remoteUrl: localStorage.getItem(STORAGE_KEYS.remoteUrl) || DEFAULT_FEED
+    remoteUrl: localStorage.getItem(STORAGE_KEYS.remoteUrl) || DEFAULT_FEED,
+    drawerOpen: false,
+    modalOpen: false
   };
+
+  let handlingPop = false;
+
+  function pushLayer(layer, extra = {}) {
+    try {
+      window.history.pushState({ pm4Layer: layer, ...extra }, '');
+    } catch {}
+  }
+
+  function replaceLayer(layer, extra = {}) {
+    try {
+      window.history.replaceState({ pm4Layer: layer, ...extra }, '');
+    } catch {}
+  }
+
+  function popLayerIfTop(layer) {
+    try {
+      if (!handlingPop && window.history.state && window.history.state.pm4Layer === layer) {
+        window.history.back();
+      }
+    } catch {}
+  }
+
+  function switchTab(nextTab) {
+    if (nextTab === state.tab) return;
+    const prev = state.tab;
+    state.tab = nextTab;
+    if (!handlingPop) {
+      if (nextTab === 'circuits') {
+        if (window.history.state && window.history.state.pm4Layer === 'tab') {
+          window.history.back();
+          render();
+          return;
+        }
+        replaceLayer('home');
+      } else if (prev === 'circuits') {
+        pushLayer('tab', { tab: nextTab });
+      } else {
+        replaceLayer('tab', { tab: nextTab });
+      }
+    }
+    render();
+    scrollMainToTop();
+  }
 
   const t = (en, bn) => (state.isBengali ? bn : en);
 
@@ -323,7 +369,9 @@
   }
 
   function openSearchBar() {
+    const wasOpen = state.searchOpen;
     state.searchOpen = true;
+    if (!wasOpen) pushLayer('search');
     const input = document.getElementById('search-input');
     if (input) input.value = state.searchQuery;
     updateChromeText();
@@ -338,12 +386,15 @@
     }
   }
 
-  function closeSearchBar() {
+  function closeSearchBar(fromPop = false) {
+    const isPop = fromPop === true;
+    if (!state.searchOpen && !isPop) return;
     state.searchOpen = false;
     const input = document.getElementById('search-input');
     if (input) input.blur();
     updateChromeText();
     syncKeyboardOffset();
+    if (!isPop) popLayerIfTop('search');
   }
 
   function syncKeyboardOffset() {
@@ -570,8 +621,8 @@
 
     root.querySelectorAll('[data-filter-starter]').forEach((row) => row.onclick = () => {
       state.starterFilter = row.dataset.filterStarter;
-      state.tab = 'circuits';
-      render();
+      state.visibleCount = 40;
+      switchTab('circuits');
     });
   }
 
@@ -598,16 +649,24 @@
     });
   }
 
-  function openModal(html) {
+  function openModal(html, replaceHistory = false) {
+    const wasOpen = state.modalOpen;
+    state.modalOpen = true;
+    if (replaceHistory) replaceLayer('modal');
+    else if (!wasOpen) pushLayer('modal');
     const sheet = document.getElementById('modal-sheet');
     sheet.innerHTML = `<div class="sheet-handle"></div>${html}`;
     sheet.classList.remove('hidden');
     document.getElementById('modal-backdrop').classList.remove('hidden');
   }
 
-  function closeModal() {
+  function closeModal(fromPop = false) {
+    const isPop = fromPop === true;
+    if (!state.modalOpen && !isPop) return;
+    state.modalOpen = false;
     document.getElementById('modal-sheet').classList.add('hidden');
     document.getElementById('modal-backdrop').classList.add('hidden');
+    if (!isPop) popLayerIfTop('modal');
   }
 
   function openDetailModal(c) {
@@ -820,7 +879,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function openSyncModal() {
+  function openSyncModal(replaceHistory = false) {
     openModal(`
       <div class="sheet-header">
         <h3 style="margin:6px 0 8px;font-size:19px;">${t('Auto-Sync & Data Backup', 'অটো-সিঙ্ক ও ডেটা ব্যাকআপ')}</h3>
@@ -841,7 +900,7 @@
         <button id="s-exp-json" class="btn btn-soft" type="button">${t('Export motors.json', 'motors.json ডাউনলোড')}</button>
         <button id="s-exp-csv" class="btn btn-soft" type="button">${t('Export CSV', 'CSV ডাউনলোড')}</button>
       </div>
-    `);
+    `, replaceHistory);
 
     document.getElementById('s-close').onclick = closeModal;
     document.getElementById('s-now').onclick = async () => {
@@ -885,26 +944,55 @@
   }
 
   function openDrawer() {
+    if (state.drawerOpen) return;
+    state.drawerOpen = true;
+    pushLayer('drawer');
     document.getElementById('menu-drawer').classList.add('open');
     document.getElementById('menu-drawer').setAttribute('aria-hidden', 'false');
     document.getElementById('drawer-backdrop').classList.remove('hidden');
   }
 
-  function closeDrawer() {
+  function closeDrawer(fromPopOrReplace = false) {
+    const skipPop = fromPopOrReplace === true;
+    if (!state.drawerOpen && !skipPop) return;
+    state.drawerOpen = false;
     document.getElementById('menu-drawer').classList.remove('open');
     document.getElementById('menu-drawer').setAttribute('aria-hidden', 'true');
     document.getElementById('drawer-backdrop').classList.add('hidden');
+    if (!skipPop) popLayerIfTop('drawer');
+  }
+
+  function handleBackNavigation() {
+    handlingPop = true;
+    try {
+      if (state.modalOpen) {
+        closeModal(true);
+      } else if (state.drawerOpen) {
+        closeDrawer(true);
+      } else if (state.searchOpen) {
+        closeSearchBar(true);
+      } else if (state.tab !== 'circuits') {
+        state.tab = 'circuits';
+        render();
+        scrollMainToTop();
+      }
+    } finally {
+      handlingPop = false;
+    }
   }
 
   function bindGlobalEvents() {
+    replaceLayer('home');
+    window.addEventListener('popstate', handleBackNavigation);
+
     document.getElementById('menu-btn').onclick = openDrawer;
-    document.getElementById('drawer-close-btn').onclick = closeDrawer;
-    document.getElementById('drawer-backdrop').onclick = closeDrawer;
-    document.getElementById('modal-backdrop').onclick = closeModal;
+    document.getElementById('drawer-close-btn').onclick = () => closeDrawer(false);
+    document.getElementById('drawer-backdrop').onclick = () => closeDrawer(false);
+    document.getElementById('modal-backdrop').onclick = () => closeModal(false);
 
     document.getElementById('menu-sync-btn').onclick = () => {
-      closeDrawer();
-      openSyncModal();
+      closeDrawer(true);
+      openSyncModal(true);
     };
     document.getElementById('lang-en-btn').onclick = () => {
       state.isBengali = false;
@@ -928,8 +1016,7 @@
     };
 
     document.querySelectorAll('.nav-item').forEach((btn) => btn.onclick = () => {
-      state.tab = btn.dataset.tab;
-      render();
+      switchTab(btn.dataset.tab);
     });
 
     const searchInput = document.getElementById('search-input');

@@ -165,6 +165,16 @@ fun MotorTrackerApp(viewModel: MotorViewModel = viewModel()) {
     BackHandler(enabled = !drawerState.isOpen && isSearchOpen) {
         viewModel.setSearchBarOpen(false)
     }
+    BackHandler(
+        enabled = !drawerState.isOpen &&
+            !isSearchOpen &&
+            selectedCircuit == null &&
+            !isAddEditOpen &&
+            !isSyncSheetOpen &&
+            selectedTab != 0
+    ) {
+        viewModel.setSelectedTab(0)
+    }
 
     LaunchedEffect(isSearchOpen) {
         if (isSearchOpen) {

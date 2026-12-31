@@ -1,5 +1,5 @@
 // Fast offline-first Service Worker (Stale-While-Revalidate) for PM-4 Motor Tracker
-const CACHE_NAME = 'motor-tracker-v2.2.0';
+const CACHE_NAME = 'motor-tracker-v2.3.0';
 const CORE_ASSETS = [
   './',
   './index.html',

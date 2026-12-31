@@ -354,19 +354,20 @@
 
     const displayLimit = 40;
     const shown = matches.slice(0, displayLimit);
-    listEl.innerHTML = shown.map((c) => quickResultHtml(c)).join('') +
+    listEl.innerHTML = shown.map((c, idx) => quickResultHtml(c, idx === 0)).join('') +
       (matches.length > displayLimit
-        ? `<div class="search-hint-box" style="padding:12px;">${t(`Showing top ${displayLimit} of ${matches.length} — tap "Show in list" to view all`, `মোট ${matches.length}টির মধ্যে প্রথম ${displayLimit}টি দেখানো হচ্ছে`)}</div>`
+        ? `<div class="search-hint-box" style="padding:10px;">${t(`Showing top ${displayLimit} of ${matches.length} — tap "Show in list" to view all`, `মোট ${matches.length}টির মধ্যে প্রথম ${displayLimit}টি দেখানো হচ্ছে`)}</div>`
         : '');
     listEl.scrollTop = 0;
     bindQuickResultClicks(listEl);
   }
 
-  function quickResultHtml(c) {
+  function quickResultHtml(c, isBest = false) {
     const isFront = c.panelSide === 'Front Side';
     const sCls = starterClass(c.starterType);
     return `
-      <button type="button" class="search-result-item" data-qkey="${esc(circuitKey(c))}">
+      <button type="button" class="search-result-item ${isBest ? 'best-match' : ''}" data-qkey="${esc(circuitKey(c))}">
+        ${isBest ? `<span class="search-best-tag">${t('★ BEST MATCH', '★ প্রথম রেজাল্ট')}</span>` : ''}
         <div class="search-result-top">
           <span class="search-result-id">${esc(c.circuitId)}</span>
           <div class="card-badges">
@@ -411,6 +412,8 @@
         input.focus({ preventScroll: true });
         syncVisualViewport();
       }, 40);
+      setTimeout(syncVisualViewport, 180);
+      setTimeout(syncVisualViewport, 360);
     }
   }
 
@@ -1010,12 +1013,17 @@
 
     const searchInput = document.getElementById('search-input');
     const searchOverlay = document.getElementById('search-overlay');
-    searchInput.oninput = () => {
+    const handleInstantSearch = () => {
+      if (state.searchQuery === searchInput.value) return;
       state.searchQuery = searchInput.value;
       updateChromeText();
-      // Only update the lightweight instant popup while typing (zero background list lag!)
+      // Instant live update right above the search box (zero waiting for Enter/Search key!)
       renderQuickSearchResults();
     };
+    searchInput.addEventListener('input', handleInstantSearch);
+    searchInput.addEventListener('compositionupdate', handleInstantSearch);
+    searchInput.addEventListener('compositionend', handleInstantSearch);
+    searchInput.addEventListener('keyup', handleInstantSearch);
     searchInput.onkeydown = (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();

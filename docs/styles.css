@@ -26,6 +26,10 @@
   --soft-bg: #ffedd5;
   --rev: #0d9488;
   --rev-bg: #ccfbf1;
+  --search-accent: #059669;
+  --search-accent-active: #047857;
+  --search-accent-bg: #ecfdf5;
+  --on-search-accent: #ffffff;
   --shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
   --shadow-lg: 0 8px 28px rgba(15, 23, 42, 0.2);
 }
@@ -58,6 +62,10 @@ body[data-theme="dark"] {
   --soft-bg: rgba(251, 146, 60, 0.22);
   --rev: #5eead4;
   --rev-bg: rgba(45, 212, 191, 0.22);
+  --search-accent: #10b981;
+  --search-accent-active: #34d399;
+  --search-accent-bg: rgba(16, 185, 129, 0.16);
+  --on-search-accent: #022c22;
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.55);
 }
@@ -525,7 +533,7 @@ html, body {
   z-index: 30;
 }
 
-/* Quick Search Overlay Popup (always visible above mobile keyboard) */
+/* Quick Search Overlay Popup (keypad -> search input -> #1 match directly above) */
 .search-overlay {
   position: fixed;
   left: 0;
@@ -535,9 +543,10 @@ html, body {
   z-index: 65;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   align-items: center;
-  padding: calc(10px + env(safe-area-inset-top)) 12px 12px;
-  background: rgba(2, 6, 23, 0.56);
+  padding: calc(10px + env(safe-area-inset-top)) 10px 8px;
+  background: rgba(2, 6, 23, 0.52);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
@@ -551,29 +560,29 @@ html, body {
   background: var(--surface);
   color: var(--text);
   border-radius: 20px;
-  border: 1.5px solid var(--primary);
+  border: 2px solid var(--search-accent);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
-  animation: searchPopIn 0.16s ease-out;
+  animation: searchPopUp 0.16s ease-out;
 }
 
-@keyframes searchPopIn {
-  from { opacity: 0; transform: translateY(-10px) scale(0.985); }
+@keyframes searchPopUp {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .search-panel-head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   padding: 6px 6px 6px 14px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-top: 1.5px solid color-mix(in srgb, var(--search-accent) 40%, var(--border));
   background: var(--surface);
   flex-shrink: 0;
 }
 
 .search-lead-icon {
-  color: var(--primary);
+  color: var(--search-accent);
   margin-right: 4px;
 }
 
@@ -589,6 +598,10 @@ html, body {
   font-weight: 600;
 }
 
+.search-panel-head input::-webkit-search-cancel-button {
+  display: none;
+}
+
 .search-panel-head input::placeholder {
   color: var(--text-muted);
   font-weight: 400;
@@ -599,8 +612,9 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 14px;
+  padding: 7px 14px;
   background: var(--surface-variant);
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
   font-size: 12px;
   font-weight: 700;
   color: var(--text-muted);
@@ -609,8 +623,8 @@ html, body {
 
 .search-apply-btn {
   border: none;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+  background: var(--search-accent-bg);
+  color: var(--search-accent);
   padding: 6px 12px;
   border-radius: 999px;
   font-size: 12px;
@@ -619,6 +633,7 @@ html, body {
   white-space: nowrap;
 }
 
+/* column-reverse puts DOM item #0 (BEST match) directly at the bottom right above the search input! */
 .search-results-list {
   flex: 1;
   min-height: 0;
@@ -627,7 +642,7 @@ html, body {
   -webkit-overflow-scrolling: touch;
   padding: 10px;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   gap: 8px;
 }
 
@@ -643,11 +658,24 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  flex-shrink: 0;
+}
+
+.search-result-item.best-match {
+  background: var(--search-accent-bg);
+  border: 2px solid var(--search-accent);
 }
 
 .search-result-item:active {
   background: var(--primary-container);
   border-color: var(--primary);
+}
+
+.search-best-tag {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--search-accent);
+  letter-spacing: 0.02em;
 }
 
 .search-result-top {
@@ -683,9 +711,10 @@ html, body {
 
 .search-hint-box {
   text-align: center;
-  padding: 24px 16px;
+  padding: 16px 14px;
   color: var(--text-muted);
   font-size: 13px;
+  flex-shrink: 0;
 }
 
 .search-hint-box strong {
@@ -714,13 +743,13 @@ html, body {
 }
 
 .fab-secondary {
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
+  background: var(--search-accent);
+  color: var(--on-search-accent);
 }
 
 .fab-secondary.active {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+  background: var(--search-accent-active);
+  color: var(--on-search-accent);
 }
 
 /* Bottom Nav */

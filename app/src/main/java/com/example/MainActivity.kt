@@ -90,6 +90,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -591,51 +592,84 @@ private fun AppMenuDrawerContent(
             .testTag("app_menu_drawer"),
         drawerContainerColor = MaterialTheme.colorScheme.surface
     ) {
-        // Drawer Header
-        Column(
+        // Drawer Header with MGI 50 Years cover photo
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
-                .padding(horizontal = 20.dp, vertical = 22.dp)
+                .height(176.dp)
+                .background(Color(0xFF061426))
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(13.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                    modifier = Modifier.size(54.dp)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_mgi_logo),
-                        contentDescription = "MGI Logo",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(3.dp)
+            Image(
+                painter = painterResource(id = R.drawable.bg_drawer_cover),
+                contentDescription = "MGI 50 Years Cover",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0x2E020617),
+                                Color(0x80020617),
+                                Color(0xD6020617)
+                            )
+                        )
                     )
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(13.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                        modifier = Modifier.size(54.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_mgi_logo),
+                            contentDescription = "MGI Logo",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(3.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color(0x6B020617))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = if (isBengali) "মেনু বন্ধ করুন" else "Close Menu",
+                            tint = Color.White
+                        )
+                    }
                 }
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = if (isBengali) "মেনু বন্ধ করুন" else "Close Menu"
+                Column {
+                    Text(
+                        text = if (isBengali) "পিএম-৪ মোটর ট্র্যাকার" else "PM-4 Motor Tracker",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White
+                    )
+                    Text(
+                        text = if (isBengali) "ইলেকট্রিক্যাল কন্ট্রোল রুম • v1.3" else "Electrical Control Room • v1.3",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.9f)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = if (isBengali) "পিএম-৪ মোটর ট্র্যাকার" else "PM-4 Motor Tracker",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = if (isBengali) "ইলেকট্রিক্যাল কন্ট্রোল রুম • v1.3" else "Electrical Control Room • v1.3",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
 
         Column(

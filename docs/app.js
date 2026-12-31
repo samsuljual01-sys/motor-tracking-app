@@ -252,13 +252,15 @@
     const fabStack = document.getElementById('fab-stack');
     fabStack.classList.toggle('hidden', state.tab !== 'circuits' && state.tab !== 'panels');
 
-    const searchOverlay = document.getElementById('search-overlay');
+    const searchPill = document.getElementById('inline-search-pill');
+    const searchRow = document.querySelector('.fab-search-row');
     const searchBtn = document.getElementById('fab-search-btn');
     const searchDot = document.getElementById('search-active-dot');
     const clearBtn = document.getElementById('clear-search-btn');
-    if (searchOverlay) searchOverlay.classList.toggle('hidden', !state.searchOpen);
+    if (searchPill) searchPill.classList.toggle('hidden', !state.searchOpen);
+    if (searchRow) searchRow.classList.toggle('open', state.searchOpen);
     searchBtn.classList.toggle('active', state.searchOpen || Boolean(state.searchQuery.trim()));
-    searchDot.classList.toggle('hidden', !state.searchQuery.trim());
+    searchDot.classList.toggle('hidden', state.searchOpen || !state.searchQuery.trim());
     clearBtn.classList.toggle('hidden', !state.searchQuery);
 
     document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -320,133 +322,46 @@
     if (root) root.scrollTop = 0;
   }
 
-  function renderQuickSearchResults() {
-    const listEl = document.getElementById('search-results-list');
-    const metaEl = document.getElementById('search-panel-meta');
-    const countEl = document.getElementById('search-result-count');
-    const applyBtn = document.getElementById('search-apply-btn');
-    if (!listEl || !metaEl) return;
-
-    const rawQ = state.searchQuery.trim();
-    if (!rawQ) {
-      metaEl.classList.add('hidden');
-      const sample = state.circuits.slice(0, 3);
-      listEl.innerHTML = `
-        <div class="search-hint-box">
-          <strong>${t('Type Motor ID, Panel No., or Name', 'মোটর নাম্বার, প্যানেল বা নাম লিখুন')}</strong>
-          <span>${t('Example: 362, P362M, Q-15, VFD', 'উদাহরণ: ৩৬২, 362, P362M, Q-15')}</span>
-        </div>
-        ${sample.map((c) => quickResultHtml(c)).join('')}
-      `;
-      bindQuickResultClicks(listEl);
-      return;
-    }
-
-    const matches = getFilteredCircuits(true);
-    metaEl.classList.remove('hidden');
-    countEl.textContent = `${matches.length} ${t('circuits found', 'টি সার্কিট পাওয়া গেছে')}`;
-    applyBtn.textContent = t('Show in list', 'তালিকায় দেখুন');
-    applyBtn.classList.toggle('hidden', matches.length === 0);
-
-    if (!matches.length) {
-      listEl.innerHTML = `
-        <div class="search-hint-box">
-          <strong>${t('No matching circuit found', 'কোনো সার্কিট পাওয়া যায়নি')}</strong>
-          <span>${t('Check the motor number or try panel number.', 'মোটর নাম্বার যাচাই করুন অথবা প্যানেল নম্বর লিখুন।')}</span>
-        </div>
-      `;
-      return;
-    }
-
-    const displayLimit = 40;
-    const shown = matches.slice(0, displayLimit);
-    listEl.innerHTML = shown.map((c, idx) => quickResultHtml(c, idx === 0)).join('') +
-      (matches.length > displayLimit
-        ? `<div class="search-hint-box" style="padding:10px;">${t(`Showing top ${displayLimit} of ${matches.length} — tap "Show in list" to view all`, `মোট ${matches.length}টির মধ্যে প্রথম ${displayLimit}টি দেখানো হচ্ছে`)}</div>`
-        : '');
-    listEl.scrollTop = 0;
-    bindQuickResultClicks(listEl);
-  }
-
-  function quickResultHtml(c, isBest = false) {
-    const isFront = c.panelSide === 'Front Side';
-    const sCls = starterClass(c.starterType);
-    return `
-      <button type="button" class="search-result-item ${isBest ? 'best-match' : ''}" data-qkey="${esc(circuitKey(c))}">
-        ${isBest ? `<span class="search-best-tag">${t('★ BEST MATCH', '★ প্রথম রেজাল্ট')}</span>` : ''}
-        <div class="search-result-top">
-          <span class="search-result-id">${esc(c.circuitId)}</span>
-          <div class="card-badges">
-            <span class="badge">${esc(c.panelNo)}</span>
-            <span class="badge ${isFront ? 'front' : 'back'}">${esc(state.isBengali ? (isFront ? 'সামনের দিক' : 'পেছনের দিক') : c.panelSide)}</span>
-          </div>
-        </div>
-        <div class="search-result-desc">${esc(c.motorDescription || t('Motor Description Unavailable', 'মোটরের বিবরণ নেই'))}</div>
-        <div class="search-result-specs">
-          ${c.powerRating ? `<span class="badge">⚡ ${esc(c.powerRating)}</span>` : ''}
-          ${c.ratedCurrent ? `<span class="badge">${esc(c.ratedCurrent)}</span>` : ''}
-          ${c.starterType ? `<span class="badge ${sCls}">${esc(c.starterType)}</span>` : ''}
-        </div>
-      </button>
-    `;
-  }
-
-  function bindQuickResultClicks(container) {
-    container.querySelectorAll('[data-qkey]').forEach((btn) => {
-      btn.onclick = () => {
-        const target = state.circuits.find((c) => circuitKey(c) === btn.dataset.qkey);
-        if (target) {
-          closeSearchPopup();
-          state.visibleCount = 40;
-          render();
-          scrollMainToTop();
-          openDetailModal(target);
-        }
-      };
-    });
-  }
-
-  function openSearchPopup() {
+  function openSearchBar() {
     state.searchOpen = true;
-    syncVisualViewport();
     const input = document.getElementById('search-input');
     if (input) input.value = state.searchQuery;
     updateChromeText();
-    renderQuickSearchResults();
+    syncKeyboardOffset();
     if (input) {
       setTimeout(() => {
         input.focus({ preventScroll: true });
-        syncVisualViewport();
-      }, 40);
-      setTimeout(syncVisualViewport, 180);
-      setTimeout(syncVisualViewport, 360);
+        syncKeyboardOffset();
+      }, 30);
+      setTimeout(syncKeyboardOffset, 180);
+      setTimeout(syncKeyboardOffset, 360);
     }
   }
 
-  function closeSearchPopup() {
+  function closeSearchBar() {
     state.searchOpen = false;
     const input = document.getElementById('search-input');
     if (input) input.blur();
     updateChromeText();
+    syncKeyboardOffset();
   }
 
-  function syncVisualViewport() {
+  function syncKeyboardOffset() {
+    const fabStack = document.getElementById('fab-stack');
     const vv = window.visualViewport;
-    if (vv) {
-      document.documentElement.style.setProperty('--vv-top', `${Math.max(0, vv.offsetTop)}px`);
-      document.documentElement.style.setProperty('--vv-height', `${vv.height}px`);
-    } else {
-      document.documentElement.style.removeProperty('--vv-top');
-      document.documentElement.style.removeProperty('--vv-height');
-    }
+    if (!vv || !fabStack) return;
+    const kbHeight = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
+    const isKbOpen = kbHeight > 90 && state.searchOpen;
+    document.documentElement.style.setProperty('--kb-offset', `${isKbOpen ? kbHeight : 0}px`);
+    fabStack.classList.toggle('kb-open', isKbOpen);
   }
 
-  function cardHtml(c) {
+  function cardHtml(c, isTopMatch = false) {
     const isFront = c.panelSide === 'Front Side';
     const key = esc(circuitKey(c));
     const sCls = starterClass(c.starterType);
     return `
-      <article class="motor-card" data-key="${key}">
+      <article class="motor-card ${isTopMatch === true ? 'top-match' : ''}" data-key="${key}">
         <div class="card-top">
           <button class="circuit-id-chip" data-copy="${esc(c.circuitId)}" type="button">${esc(c.circuitId)}</button>
           <div class="card-badges">
@@ -495,7 +410,7 @@
       ${state.isBootLoading && !list.length
         ? `<div class="empty-state"><h3>${t('Loading motor circuits...', 'মোটর সার্কিট লোড হচ্ছে...')}</h3><p>${t('Preparing offline copy for instant use.', 'দ্রুত চালুর জন্য অফলাইন কপি তৈরি হচ্ছে।')}</p></div>`
         : list.length
-          ? `<div class="list-wrap">${shown.map(cardHtml).join('')}${remaining > 0 ? `<button id="load-more-btn" class="btn btn-soft" type="button" style="width:100%;margin-top:4px;">${t(`Show more circuits (${remaining} left)`, `আরও সার্কিট দেখুন (${remaining}টি বাকি)`)}</button>` : ''}</div>`
+          ? `<div class="list-wrap">${shown.map((c, i) => cardHtml(c, Boolean(state.searchQuery.trim()) && i === 0)).join('')}${remaining > 0 ? `<button id="load-more-btn" class="btn btn-soft" type="button" style="width:100%;margin-top:4px;">${t(`Show more circuits (${remaining} left)`, `আরও সার্কিট দেখুন (${remaining}টি বাকি)`)}</button>` : ''}</div>`
           : `<div class="empty-state"><h3>${t('No matching circuits found', 'কোন সার্কিট পাওয়া যায়নি')}</h3><p>${t('Try another ID, panel, or clear filters.', 'অন্য আইডি/প্যানেল দিয়ে খুঁজুন বা ফিল্টার রিসেট করুন।')}</p></div>`}
     `;
 
@@ -578,7 +493,7 @@
                   <span style="font-weight:800;margin-left:4px;">${open ? '▾' : '▸'}</span>
                 </div>
               </div>
-              ${open ? `<div class="panel-body">${items.map(cardHtml).join('')}</div>` : ''}
+              ${open ? `<div class="panel-body">${items.map((item) => cardHtml(item, false)).join('')}</div>` : ''}
             </div>
           `;
         }).join('')}
@@ -607,7 +522,7 @@
         ${t('Pin circuits for quick shift access or maintenance checks.', 'দ্রুত পাওয়ার জন্য সার্কিটের বুকমার্ক আইকনে ট্যাপ করুন।')}
       </div>
       ${favs.length
-        ? `<div class="list-wrap">${favs.map(cardHtml).join('')}</div>`
+        ? `<div class="list-wrap">${favs.map((item) => cardHtml(item, false)).join('')}</div>`
         : `<div class="empty-state"><h3>${t('No pinned circuits', 'কোন সংরক্ষিত সার্কিট নেই')}</h3><p>${t('Tap the bookmark icon on any motor card.', 'যেকোনো মোটর কার্ডের বুকমার্ক আইকনে চাপ দিন।')}</p></div>`}
     `;
     bindCardEvents(root);
@@ -1018,30 +933,36 @@
     });
 
     const searchInput = document.getElementById('search-input');
-    const searchOverlay = document.getElementById('search-overlay');
-    const handleInstantSearch = () => {
+    const applyLiveSearch = () => {
       if (state.searchQuery === searchInput.value) return;
       state.searchQuery = searchInput.value;
+      state.visibleCount = 40;
+      if (state.searchQuery.trim()) {
+        // Clear side/starter filters only when typing an ID so P362M always surfaces immediately
+        state.sideFilter = 'All';
+        state.starterFilter = 'All';
+      }
       updateChromeText();
-      // Instant live update right above the search box (zero waiting for Enter/Search key!)
-      renderQuickSearchResults();
+      const root = document.getElementById('main-content');
+      if (state.tab === 'panels') renderPanelsTab(root);
+      else {
+        state.tab = 'circuits';
+        renderCircuitsTab(root);
+      }
+      scrollMainToTop();
     };
-    searchInput.addEventListener('input', handleInstantSearch);
-    searchInput.addEventListener('compositionupdate', handleInstantSearch);
-    searchInput.addEventListener('compositionend', handleInstantSearch);
-    searchInput.addEventListener('keyup', handleInstantSearch);
+    searchInput.addEventListener('input', applyLiveSearch);
+    searchInput.addEventListener('compositionupdate', applyLiveSearch);
+    searchInput.addEventListener('compositionend', applyLiveSearch);
+    searchInput.addEventListener('keyup', applyLiveSearch);
+    searchInput.addEventListener('blur', () => setTimeout(syncKeyboardOffset, 120));
     searchInput.onkeydown = (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        state.tab = 'circuits';
-        state.sideFilter = 'All';
-        state.starterFilter = 'All';
-        state.visibleCount = 40;
-        closeSearchPopup();
-        render();
+        searchInput.blur();
         scrollMainToTop();
       } else if (e.key === 'Escape') {
-        closeSearchPopup();
+        closeSearchBar();
       }
     };
     document.getElementById('clear-search-btn').onclick = () => {
@@ -1049,46 +970,21 @@
       state.visibleCount = 40;
       searchInput.value = '';
       updateChromeText();
-      renderQuickSearchResults();
+      const root = document.getElementById('main-content');
+      if (state.tab === 'panels') renderPanelsTab(root);
+      else renderCircuitsTab(root);
+      scrollMainToTop();
       searchInput.focus({ preventScroll: true });
     };
-    document.getElementById('search-close-btn').onclick = () => {
-      closeSearchPopup();
-      state.visibleCount = 40;
-      render();
-      scrollMainToTop();
-    };
-    document.getElementById('search-apply-btn').onclick = () => {
-      state.tab = 'circuits';
-      state.sideFilter = 'All';
-      state.starterFilter = 'All';
-      state.visibleCount = 40;
-      closeSearchPopup();
-      render();
-      scrollMainToTop();
-    };
-    searchOverlay.onclick = (e) => {
-      if (e.target === searchOverlay) {
-        closeSearchPopup();
-        state.visibleCount = 40;
-        render();
-        scrollMainToTop();
-      }
-    };
     document.getElementById('fab-search-btn').onclick = () => {
-      if (state.searchOpen) {
-        closeSearchPopup();
-        state.visibleCount = 40;
-        render();
-      } else {
-        openSearchPopup();
-      }
+      if (state.searchOpen) closeSearchBar();
+      else openSearchBar();
     };
     document.getElementById('fab-add-btn').onclick = () => openEditModal(null);
 
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', syncVisualViewport);
-      window.visualViewport.addEventListener('scroll', syncVisualViewport);
+      window.visualViewport.addEventListener('resize', syncKeyboardOffset);
+      window.visualViewport.addEventListener('scroll', syncKeyboardOffset);
     }
 
     window.addEventListener('online', () => {

@@ -43,12 +43,20 @@
     <!-- Main Scrollable Area -->
     <main id="main-content" class="main-content"></main>
 
-    <!-- Floating Search + Add Stack (Bottom Right) -->
+    <!-- Floating Search Pill + Add Stack (Bottom Right, matches user mockup) -->
     <div id="fab-stack" class="fab-stack">
-      <button id="fab-search-btn" class="fab fab-secondary" type="button" aria-label="Search circuits">
-        <svg id="fab-search-icon" viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-        <span id="search-active-dot" class="status-dot hidden"></span>
-      </button>
+      <div class="fab-search-row">
+        <div id="inline-search-pill" class="inline-search-pill hidden">
+          <input id="search-input" type="search" enterkeyhint="search" placeholder="Search 362, P362M, Panel..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+          <button id="clear-search-btn" class="pill-clear-btn hidden" type="button" aria-label="Clear search">
+            <svg viewBox="0 0 24 24" class="icon sm" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </div>
+        <button id="fab-search-btn" class="fab fab-secondary" type="button" aria-label="Search circuits">
+          <svg id="fab-search-icon" viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          <span id="search-active-dot" class="status-dot hidden"></span>
+        </button>
+      </div>
       <button id="fab-add-btn" class="fab fab-primary" type="button" aria-label="Add circuit">
         <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
       </button>
@@ -143,27 +151,6 @@
       <span id="drawer-count-label">Total circuits stored: 0</span>
     </div>
   </aside>
-
-  <!-- Quick Search Popup Overlay (keyboard-hugging: keypad -> search box -> #1 match directly above) -->
-  <div id="search-overlay" class="search-overlay hidden" role="dialog" aria-modal="true" aria-label="Quick Search">
-    <div class="search-panel">
-      <div id="search-results-list" class="search-results-list"></div>
-      <div id="search-panel-meta" class="search-panel-meta hidden">
-        <span id="search-result-count">0 circuits found</span>
-        <button id="search-apply-btn" class="search-apply-btn" type="button">Show in list</button>
-      </div>
-      <div class="search-panel-head">
-        <svg viewBox="0 0 24 24" class="icon search-lead-icon" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-        <input id="search-input" type="search" enterkeyhint="search" placeholder="Search Motor ID, Panel, Name..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
-        <button id="clear-search-btn" class="icon-btn hidden" type="button" aria-label="Clear search">
-          <svg viewBox="0 0 24 24" class="icon sm" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-        </button>
-        <button id="search-close-btn" class="icon-btn" type="button" aria-label="Close search">
-          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-        </button>
-      </div>
-    </div>
-  </div>
 
   <!-- Modal / Bottom Sheet Container -->
   <div id="modal-backdrop" class="backdrop hidden"></div>

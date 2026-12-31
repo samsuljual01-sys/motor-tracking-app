@@ -521,7 +521,7 @@ html, body {
 
 .empty-state h3 { color: var(--text); margin: 12px 0 4px; }
 
-/* Floating Search + Add Stack */
+/* Floating Search Pill + Add Stack (matches user mockup — zero dark overlay) */
 .fab-stack {
   position: fixed;
   right: max(16px, calc((100vw - 720px) / 2 + 16px));
@@ -531,198 +531,94 @@ html, body {
   align-items: flex-end;
   gap: 12px;
   z-index: 30;
+  transition: bottom 0.14s ease-out;
 }
 
-/* Quick Search Overlay Popup (keypad -> search input -> #1 match directly above) */
-.search-overlay {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: var(--vv-top, 0px);
-  height: var(--vv-height, 100dvh);
-  z-index: 65;
+.fab-stack.kb-open {
+  bottom: calc(var(--kb-offset, 0px) + 12px);
+}
+
+.fab-stack.kb-open .fab-primary {
+  display: none;
+}
+
+.fab-search-row {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: flex-end;
-  align-items: center;
-  padding: calc(10px + env(safe-area-inset-top)) 10px 8px;
-  background: rgba(2, 6, 23, 0.34);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  max-width: calc(min(100vw, 720px) - 32px);
 }
 
-.search-panel {
-  width: 100%;
-  max-width: 680px;
-  max-height: 100%;
+.inline-search-pill {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   background: var(--surface);
-  color: var(--text);
-  border-radius: 20px;
-  border: 2px solid var(--search-accent);
+  border: 2.5px solid var(--search-accent);
+  border-right: none;
+  border-radius: 999px 0 0 999px;
+  height: 54px;
+  width: min(72vw, 310px);
+  padding: 0 4px 0 18px;
+  margin-right: -12px;
+  padding-right: 14px;
   box-shadow: var(--shadow-lg);
-  overflow: hidden;
-  animation: searchPopUp 0.15s ease-out;
+  animation: pillExpand 0.16s ease-out;
 }
 
-@keyframes searchPopUp {
-  from { opacity: 0; transform: translateY(14px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes pillExpand {
+  from { opacity: 0; transform: translateX(18px) scaleX(0.85); }
+  to { opacity: 1; transform: translateX(0) scaleX(1); }
 }
 
-.search-panel-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 6px 6px 14px;
-  border-top: 1.5px solid color-mix(in srgb, var(--search-accent) 40%, var(--border));
-  background: var(--surface);
-  flex-shrink: 0;
-}
-
-.search-lead-icon {
-  color: var(--search-accent);
-  margin-right: 4px;
-}
-
-.search-panel-head input {
+.inline-search-pill input {
   flex: 1;
   min-width: 0;
-  height: 46px;
+  height: 100%;
   border: none;
   outline: none;
   background: transparent;
   color: var(--text);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
 }
 
-.search-panel-head input::-webkit-search-cancel-button {
+.inline-search-pill input::-webkit-search-cancel-button {
   display: none;
 }
 
-.search-panel-head input::placeholder {
+.inline-search-pill input::placeholder {
   color: var(--text-muted);
-  font-weight: 400;
+  font-size: 14px;
+  font-weight: 500;
 }
 
-.search-panel-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 14px;
-  background: var(--surface-variant);
-  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.search-apply-btn {
+.pill-clear-btn {
+  width: 36px;
+  height: 36px;
   border: none;
-  background: var(--search-accent-bg);
-  color: var(--search-accent);
-  padding: 6px 12px;
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-/* column-reverse puts DOM item #0 (BEST match) directly at the bottom right above the search input! */
-.search-results-list {
-  flex: 0 1 auto;
-  min-height: 0;
-  max-height: 55vh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  padding: 10px;
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 8px;
-}
-
-.search-result-item {
-  width: 100%;
-  text-align: left;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  border-radius: 14px;
-  padding: 11px 12px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  flex-shrink: 0;
-}
-
-.search-result-item.best-match {
-  background: var(--search-accent-bg);
-  border: 2px solid var(--search-accent);
-}
-
-.search-result-item:active {
-  background: var(--primary-container);
-  border-color: var(--primary);
-}
-
-.search-best-tag {
-  font-size: 10px;
-  font-weight: 800;
-  color: var(--search-accent);
-  letter-spacing: 0.02em;
-}
-
-.search-result-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.search-result-id {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--primary);
-  background: var(--primary-container);
-  padding: 2px 8px;
-  border-radius: 7px;
-}
-
-.search-result-desc {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--text);
-}
-
-.search-result-specs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  align-items: center;
-}
-
-.search-hint-box {
-  text-align: center;
-  padding: 16px 14px;
+  background: var(--surface-variant);
   color: var(--text-muted);
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
   flex-shrink: 0;
 }
 
-.search-hint-box strong {
-  display: block;
-  color: var(--text);
-  font-size: 14px;
-  margin-bottom: 4px;
+.pill-clear-btn:active {
+  background: var(--border);
+}
+
+.fab-search-row.open #fab-search-btn {
+  border-radius: 999px;
+  z-index: 2;
+}
+
+.motor-card.top-match {
+  border: 2px solid var(--search-accent);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--search-accent) 20%, transparent);
 }
 
 .fab {
@@ -736,6 +632,7 @@ html, body {
   cursor: pointer;
   box-shadow: var(--shadow-lg);
   position: relative;
+  flex-shrink: 0;
 }
 
 .fab-primary {
@@ -746,6 +643,7 @@ html, body {
 .fab-secondary {
   background: var(--search-accent);
   color: var(--on-search-accent);
+  border-radius: 999px;
 }
 
 .fab-secondary.active {

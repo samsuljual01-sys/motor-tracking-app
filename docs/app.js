@@ -266,8 +266,14 @@
     });
   }
 
+  const BN_DIGITS = { '০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9' };
+
+  function normalizeDigits(val) {
+    return String(val || '').replace(/[০-৯]/g, (d) => BN_DIGITS[d] || d);
+  }
+
   function compactText(val) {
-    return String(val || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    return normalizeDigits(val).toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 
   function matchScore(c, rawQ, cmpQ) {
@@ -292,7 +298,7 @@
   }
 
   function getFilteredCircuits(ignoreSideStarter = false) {
-    const rawQ = state.searchQuery.trim().toLowerCase();
+    const rawQ = normalizeDigits(state.searchQuery).trim().toLowerCase();
     const cmpQ = compactText(rawQ);
     const matched = [];
     for (const c of state.circuits) {
@@ -324,11 +330,11 @@
     const rawQ = state.searchQuery.trim();
     if (!rawQ) {
       metaEl.classList.add('hidden');
-      const sample = state.circuits.slice(0, 6);
+      const sample = state.circuits.slice(0, 3);
       listEl.innerHTML = `
         <div class="search-hint-box">
           <strong>${t('Type Motor ID, Panel No., or Name', 'মোটর নাম্বার, প্যানেল বা নাম লিখুন')}</strong>
-          <span>${t('Example: P302M, Q-15, Panel-30, VFD', 'উদাহরণ: P302M, Q-15, Panel-30, VFD')}</span>
+          <span>${t('Example: 362, P362M, Q-15, VFD', 'উদাহরণ: ৩৬২, 362, P362M, Q-15')}</span>
         </div>
         ${sample.map((c) => quickResultHtml(c)).join('')}
       `;
@@ -536,7 +542,7 @@
   }
 
   function renderPanelsTab(root) {
-    const rawQ = state.searchQuery.trim().toLowerCase();
+    const rawQ = normalizeDigits(state.searchQuery).trim().toLowerCase();
     const cmpQ = compactText(rawQ);
     const filtered = state.circuits.filter((c) => !rawQ || matchScore(c, rawQ, cmpQ) >= 0);
     const map = new Map();

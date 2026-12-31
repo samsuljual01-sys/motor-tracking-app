@@ -546,9 +546,9 @@ html, body {
   justify-content: flex-end;
   align-items: center;
   padding: calc(10px + env(safe-area-inset-top)) 10px 8px;
-  background: rgba(2, 6, 23, 0.52);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(2, 6, 23, 0.34);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
 }
 
 .search-panel {
@@ -563,7 +563,7 @@ html, body {
   border: 2px solid var(--search-accent);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
-  animation: searchPopUp 0.16s ease-out;
+  animation: searchPopUp 0.15s ease-out;
 }
 
 @keyframes searchPopUp {
@@ -635,8 +635,9 @@ html, body {
 
 /* column-reverse puts DOM item #0 (BEST match) directly at the bottom right above the search input! */
 .search-results-list {
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
+  max-height: 55vh;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
